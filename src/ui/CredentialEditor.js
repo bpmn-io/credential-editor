@@ -378,13 +378,18 @@ export default function CredentialEditor(props) {
 
   return (
     <Dialog open onOpenChange={ handleOpenChange }>
-      <DialogContent size="md" className="bio-credential-editor" dismissOnOutsideClick={ false }>
+      <DialogContent
+        size="md"
+        className="bio-credential-editor"
+        dismissOnOutsideClick={ false }
+        { ...(configurationTemplate?.name ? {} : { 'aria-describedby': undefined }) }
+      >
         <form onSubmit={ handleSubmit }>
           <DialogHeader>
             <DialogTitle>{ TITLES[ mode ] || TITLES.create }</DialogTitle>
-            <DialogDescription className={ configurationTemplate?.name ? undefined : 'sr-only' }>
-              { configurationTemplate?.name || TITLES[ mode ] }
-            </DialogDescription>
+            { configurationTemplate?.name && (
+              <DialogDescription>{ configurationTemplate.name }</DialogDescription>
+            ) }
           </DialogHeader>
 
           <DialogBody>
