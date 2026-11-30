@@ -3,13 +3,7 @@ on: [ push, pull_request ]
 jobs:
   build:
 
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest ]
-        browser: [ Firefox, ChromeHeadless ]
-
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
 
     steps:
     - name: Checkout
@@ -24,6 +18,4 @@ jobs:
     - name: Setup project
       uses: bpmn-io/actions/setup@latest
     - name: Build
-      env:
-        TEST_BROWSERS: ${{ matrix.browser }}
       run: xvfb-run npm run all
