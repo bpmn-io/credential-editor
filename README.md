@@ -8,29 +8,29 @@ The editor is driven by the `properties` of a configuration template. It renders
 
 ## Usage
 
-Add the module next to [`bpmn-js-element-templates`](https://github.com/bpmn-io/bpmn-js-element-templates) and give it a [host](#host):
+Render the controller once, in your React tree. Give it the `injector` of the [bpmn-js](https://github.com/bpmn-io/bpmn-js) modeler, which must use the credential chooser of [`bpmn-js-element-templates`](https://github.com/bpmn-io/bpmn-js-element-templates), and a [host](#host):
 
 ```javascript
-import BpmnModeler from 'bpmn-js/lib/Modeler';
-
-import { CloudElementTemplatesPropertiesProviderModule } from 'bpmn-js-element-templates';
-import { CredentialEditorModule } from '@bpmn-io/credential-editor';
+import { TooltipProvider } from '@camunda/design-system';
+import { CredentialEditorController } from '@bpmn-io/credential-editor';
 
 import '@camunda/design-system/styles.css';
 import '@bpmn-io/credential-editor/assets/credential-editor.css';
 
-const modeler = new BpmnModeler({
-  additionalModules: [
-    CloudElementTemplatesPropertiesProviderModule,
-    CredentialEditorModule
-  ],
-  credentialEditor: {
-    host
-  }
-});
+function Editor({ modeler, host }) {
+  return (
+    <TooltipProvider>
+      <CredentialEditorController
+        injector={ modeler.get('injector') }
+        host={ host }
+        onSaved={ ({ mode, instance }) => refreshInstances() }
+        onError={ error => console.error(error) } />
+    </TooltipProvider>
+  );
+}
 ```
 
-The module reacts to the credential chooser of the properties panel:
+The controller renders nothing until the chooser of the properties panel asks for it:
 
 | Chooser event | Editor |
 | --- | --- |
@@ -38,15 +38,16 @@ The module reacts to the credential chooser of the properties panel:
 | `configuration.edit` | Edit the selected credential |
 | `configuration.upgrade` | Bring an outdated credential up to the rendered template |
 
-Further events it fires:
+It reports back with `configuration.created` on the event bus, which makes the chooser select the new credential.
 
-| Event | Payload | When |
-| --- | --- | --- |
-| `configuration.created` | `{ element, property, instance }` | A credential was created; the chooser selects it |
-| `credentialEditor.saved` | `{ mode, instance }` | A credential was created or updated |
-| `credentialEditor.error` | `{ error }` | The editor could not open, or stored data could not be loaded |
+| Prop | Description |
+| --- | --- |
+| `injector` | Injector of the bpmn-js modeler. Switching it re-subscribes. |
+| `host` | The [host](#host). May be `null` or change at any time; the editor does not open without one. |
+| `onSaved` | Called with `{ mode, instance }` after a credential was created or updated |
+| `onError` | Called with an `Error` if the editor could not open or stored data could not be loaded |
 
-The editor requires `react`, `react-dom` and [`@camunda/design-system`](https://github.com/camunda/design-system).
+The editor requires `react` and [`@camunda/design-system`](https://github.com/camunda/design-system). Render a `TooltipProvider` of the design system once, as it recommends.
 
 ### Host
 
@@ -71,18 +72,17 @@ const host = {
 };
 ```
 
-See [`src/host.js`](./src/host.js) for the details. The host may also be supplied later through `modeler.get('credentialEditor').setHost(host)`.
-
-What stays with your application:
+See [`src/host.js`](./src/host.js) for the details. What stays with your application:
 
 * feeding the available credentials, their availability and the user's permissions into the `configurationInstances` service of `bpmn-js-element-templates`
-* refreshing the instances referenced by the diagram on `credentialEditor.saved`
+* refreshing the instances referenced by the diagram in `onSaved`
 
 ### Building blocks
 
-The module is assembled from pieces that can be used on their own:
+The controller is assembled from pieces that can be used on their own:
 
-* `CredentialEditor`, the dialog as a React component
+* `CredentialEditor`, the dialog as a controlled React component
+* the orchestration behind the controller, e.g. `resolveConfigurationTemplate`, `loadCredentialValues`, `writeCredential`
 * the logic behind it, e.g. `toCredentialId`, `buildCredentialValue`, `buildCredentialMetadata`, `getFieldGroups`, `isConditionMet`
 
 ## Development
@@ -100,7 +100,7 @@ npm test
 npm start
 ```
 
-`npm start` backs the editor with an in-memory host, [`test/InMemoryCredentialHost.js`](./test/InMemoryCredentialHost.js). There is no connection to Camunda. Select one of the tasks, open the _Connection_ group and create, edit or upgrade a credential. Tick _Fail next save_ to see a rejected write.
+`npm start` backs the editor with an in-memory host, [`test/InMemoryCredentialHost.js`](./test/InMemoryCredentialHost.js). There is no connection to Camunda. Select one of the tasks, open the _Connection_ group and create, edit or upgrade a credential. Tick _Fail saves_ to see a rejected write.
 
 ## License
 

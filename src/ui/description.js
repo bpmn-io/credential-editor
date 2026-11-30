@@ -26,7 +26,7 @@ export function renderDescription(description) {
 
     if (/^https?:\/\//i.test(href)) {
       nodes.push(
-        <Link key={ key++ } href={ href } target="_blank" rel="noopener noreferrer">{ text }</Link>
+        <Link inline key={ key++ } href={ href } target="_blank" rel="noopener noreferrer">{ text }</Link>
       );
     } else {
       nodes.push(text);

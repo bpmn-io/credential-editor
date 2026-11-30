@@ -2,12 +2,13 @@ import { expect } from 'chai';
 
 import sinon from 'sinon';
 
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
 
 import {
   connectHost,
+  controllerElement,
   createModeler,
   insertStyles,
   processXml
@@ -40,11 +41,11 @@ const OUTDATED_AWS = {
 };
 
 
-describe('CredentialEditorModule', function() {
+describe('<CredentialEditorController>', function() {
 
   before(insertStyles);
 
-  let modeler, host, user, container, propertiesContainer;
+  let modeler, host, user, container, propertiesContainer, view, onSaved, onError, refresh;
 
   beforeEach(function() {
     user = userEvent.setup();
@@ -58,6 +59,8 @@ describe('CredentialEditorModule', function() {
   });
 
   afterEach(function() {
+    view && view.unmount();
+
     modeler && modeler.destroy();
 
     container.remove();
@@ -68,11 +71,16 @@ describe('CredentialEditorModule', function() {
   async function bootstrap(hostOptions = {}, permissions) {
     host = new InMemoryCredentialHost(hostOptions);
 
-    modeler = createModeler({ container, propertiesContainer, host });
+    modeler = createModeler({ container, propertiesContainer });
 
     await modeler.importXML(processXml);
 
-    connectHost(modeler, host, permissions);
+    refresh = connectHost(modeler, host, permissions);
+
+    onSaved = sinon.spy(refresh);
+    onError = sinon.spy();
+
+    view = render(controllerElement(modeler, { host, onSaved, onError }));
 
     return modeler;
   }
@@ -158,7 +166,7 @@ describe('CredentialEditorModule', function() {
 
       // given
       const created = listen('configuration.created');
-      const saved = listen('credentialEditor.saved');
+      const saved = onSaved;
 
       const chooserProperty = property('io.bpmn.examples.CredentialShowcase.v1', 'basicAuth');
 
@@ -210,7 +218,7 @@ describe('CredentialEditorModule', function() {
       expect(await screen.findByText('Permission denied.')).to.exist;
 
       expect(created).not.to.have.been.called;
-      expect(modeler.get('credentialEditor').isOpen()).to.be.true;
+      expect(screen.getByRole('dialog')).to.exist;
     });
 
 
@@ -227,7 +235,6 @@ describe('CredentialEditorModule', function() {
       // then
       await waitFor(() => expect(screen.queryByRole('dialog')).not.to.exist);
 
-      expect(modeler.get('credentialEditor').isOpen()).to.be.false;
       expect(host.calls.filter(([ method ]) => method === 'createCredential')).to.be.empty;
     });
 
@@ -258,7 +265,7 @@ describe('CredentialEditorModule', function() {
       modeler.destroy();
 
       // then
-      expect(screen.queryByRole('dialog')).not.to.exist;
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.to.exist);
     });
 
   });
@@ -295,7 +302,7 @@ describe('CredentialEditorModule', function() {
     it('should update credential, keeping ID', async function() {
 
       // given
-      const saved = listen('credentialEditor.saved');
+      const saved = onSaved;
       const created = listen('configuration.created');
 
       eventBus().fire('configuration.edit', { element, instance: instance(), ...AWS });
@@ -341,7 +348,7 @@ describe('CredentialEditorModule', function() {
     it('should fall back to defaults if stored value cannot be read', async function() {
 
       // given
-      const error = listen('credentialEditor.error');
+      const error = onError;
 
       host.credentials.clear();
 
@@ -368,9 +375,9 @@ describe('CredentialEditorModule', function() {
       // given
       await bootstrap();
 
-      modeler.get('credentialEditor').setHost(null);
+      view.rerender(controllerElement(modeler, { host: null, onSaved, onError }));
 
-      const error = listen('credentialEditor.error');
+      const error = onError;
 
       // when
       eventBus().fire('configuration.create', {
@@ -381,7 +388,79 @@ describe('CredentialEditorModule', function() {
       // then
       await waitFor(() => expect(error).to.have.been.calledOnce);
 
-      expect(modeler.get('credentialEditor').isOpen()).to.be.false;
+      expect(screen.queryByRole('dialog')).not.to.exist;
+    });
+
+
+    it('should use host supplied later', async function() {
+
+      // given
+      await bootstrap();
+
+      const laterHost = new InMemoryCredentialHost();
+
+      view.rerender(controllerElement(modeler, { host: laterHost, onSaved, onError }));
+
+      eventBus().fire('configuration.create', {
+        element: modeler.get('elementRegistry').get('Task_Unbound'),
+        ...BASIC_AUTH
+      });
+
+      await dialog('Add credential');
+
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'x');
+
+      // when
+      await user.click(screen.getByRole('button', { name: 'Create and select' }));
+
+      // then
+      await waitFor(() => expect(onSaved).to.have.been.calledOnce);
+
+      expect(laterHost.credentials.size).to.equal(1);
+      expect(host.calls.filter(([ method ]) => method === 'createCredential')).to.be.empty;
+    });
+
+  });
+
+
+  describe('unmount', function() {
+
+    it('should stop listening', async function() {
+
+      // given
+      await bootstrap();
+
+      view.unmount();
+
+      // when
+      eventBus().fire('configuration.create', {
+        element: modeler.get('elementRegistry').get('Task_Unbound'),
+        ...BASIC_AUTH
+      });
+
+      // then
+      expect(screen.queryByRole('dialog')).not.to.exist;
+    });
+
+
+    it('should close editor', async function() {
+
+      // given
+      await bootstrap();
+
+      eventBus().fire('configuration.create', {
+        element: modeler.get('elementRegistry').get('Task_Unbound'),
+        ...BASIC_AUTH
+      });
+
+      await dialog('Add credential');
+
+      // when
+      view.unmount();
+
+      // then
+      expect(screen.queryByRole('dialog')).not.to.exist;
     });
 
   });

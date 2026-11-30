@@ -72,7 +72,7 @@ const EMPTY_CHOICE_LABEL = 'None';
 const EMPTY = {};
 
 const SecretDocsLink = () => (
-  <Link href={ SECRET_MANAGEMENT_DOCS_URL } target="_blank" rel="noopener noreferrer">Learn more</Link>
+  <Link inline href={ SECRET_MANAGEMENT_DOCS_URL } target="_blank" rel="noopener noreferrer">Learn more</Link>
 );
 
 /**
@@ -135,6 +135,7 @@ export default function CredentialEditor(props) {
   const [ error, setError ] = useState(null);
 
   const edited = useRef(false);
+  const errorRef = useRef(null);
 
   // values load asynchronously when editing; don't overwrite what the user typed meanwhile
   useEffect(() => {
@@ -142,6 +143,13 @@ export default function CredentialEditor(props) {
       setValues(initialValues);
     }
   }, [ initialValues ]);
+
+  // the error may sit below the fold of a long form
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [ error ]);
 
   // secret existence is checked once typing pauses, to not flash warnings mid-word
   const checkedValues = useDebouncedValue(values);
@@ -425,7 +433,11 @@ export default function CredentialEditor(props) {
                   </section>
                 )) }
 
-                { error && <Alert variant="destructive" description={ error } /> }
+                { error && (
+                  <div ref={ errorRef }>
+                    <Alert variant="destructive" description={ error } />
+                  </div>
+                ) }
               </>
             ) }
           </DialogBody>

@@ -25,6 +25,9 @@ export default class InMemoryCredentialHost {
     /** an error to reject the next write with */
     this.failNextWrite = null;
 
+    /** an error to reject every write with */
+    this.failWrites = null;
+
     this.calls = [];
   }
 
@@ -78,6 +81,10 @@ export default class InMemoryCredentialHost {
       this.failNextWrite = null;
 
       throw error;
+    }
+
+    if (this.failWrites) {
+      throw this.failWrites;
     }
 
     this.credentials.set(credential.name, credential);

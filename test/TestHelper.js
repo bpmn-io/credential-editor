@@ -25,7 +25,9 @@ import elementTemplatesCss from 'bpmn-js-element-templates/dist/assets/element-t
 import elementTemplateChooserCss from '@bpmn-io/element-template-chooser/dist/element-template-chooser.css';
 import credentialEditorCss from '../assets/credential-editor.css';
 
-import CredentialEditorModule from '../src/CredentialEditorModule';
+import { TooltipProvider } from '@camunda/design-system';
+
+import CredentialEditorController from '../src/CredentialEditorController';
 
 import slackTemplates from './fixtures/slack-connection.json';
 import showcaseTemplate from './fixtures/credential-showcase.json';
@@ -79,12 +81,11 @@ export function insertStyles() {
 }
 
 /**
- * Create a modeler with element templates, properties panel and the credential editor.
+ * Create a modeler with element templates and properties panel.
  *
  * @param { {
  *   container: HTMLElement,
  *   propertiesContainer?: HTMLElement,
- *   host?: import('../src/host').CredentialHost,
  *   additionalModules?: Array<Object>
  * } } options
  *
@@ -94,7 +95,6 @@ export function createModeler(options) {
   const {
     container,
     propertiesContainer,
-    host,
     additionalModules = []
   } = options;
 
@@ -108,7 +108,6 @@ export function createModeler(options) {
       CloudElementTemplatesPropertiesProviderModule,
       ElementTemplateChooserModule,
       ElementTemplatesIconsRenderer,
-      CredentialEditorModule,
       ...additionalModules
     ],
     moddleExtensions: {
@@ -118,11 +117,24 @@ export function createModeler(options) {
     propertiesPanel: {
       parent: propertiesContainer
     },
-    credentialEditor: {
-      host
-    },
     elementTemplates
   });
+}
+
+/**
+ * The element to render in a React tree to make the modeler's credential chooser work.
+ *
+ * @param {Modeler} modeler
+ * @param { Omit<import('react').ComponentProps<typeof CredentialEditorController>, 'injector'> } props
+ *
+ * @return {JSX.Element}
+ */
+export function controllerElement(modeler, props) {
+  return (
+    <TooltipProvider>
+      <CredentialEditorController injector={ modeler.get('injector') } { ...props } />
+    </TooltipProvider>
+  );
 }
 
 /**
@@ -132,12 +144,13 @@ export function createModeler(options) {
  * @param {Modeler} modeler
  * @param {import('./InMemoryCredentialHost').default} host
  * @param { { create?: boolean, update?: boolean } } [permissions]
+ *
+ * @return {() => void} refresh, to call whenever the host's credentials changed
  */
 export function connectHost(modeler, host, permissions = { create: true, update: true }) {
   const configurationInstances = modeler.get('configurationInstances');
-  const eventBus = modeler.get('eventBus');
 
-  const sync = () => {
+  const refresh = () => {
     const instances = host.getInstances();
 
     configurationInstances.setState({
@@ -149,7 +162,7 @@ export function connectHost(modeler, host, permissions = { create: true, update:
     });
   };
 
-  sync();
+  refresh();
 
-  eventBus.on('credentialEditor.saved', sync);
+  return refresh;
 }

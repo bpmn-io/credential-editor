@@ -1,7 +1,10 @@
 import { expect } from 'chai';
 
+import { createRoot } from 'react-dom/client';
+
 import {
   connectHost,
+  controllerElement,
   createModeler,
   elementTemplates,
   insertStyle,
@@ -88,10 +91,11 @@ insertStyle('playground', `
   root.innerHTML = `
     <div class="canvas"></div>
     <div class="properties"></div>
+    <div class="controller"></div>
     <div class="cluster">
       <h4>Simulated cluster (in memory)</h4>
       <div>
-        <label><input type="checkbox" data-option="fail"> Fail next save</label>
+        <label><input type="checkbox" data-option="fail"> Fail saves</label>
       </div>
       <pre data-output></pre>
     </div>
@@ -104,13 +108,12 @@ insertStyle('playground', `
   // when
   const modeler = createModeler({
     container: root.querySelector('.canvas'),
-    propertiesContainer: root.querySelector('.properties'),
-    host
+    propertiesContainer: root.querySelector('.properties')
   });
 
   await modeler.importXML(processXml);
 
-  connectHost(modeler, host);
+  const refresh = connectHost(modeler, host);
 
   const output = root.querySelector('[data-output]');
 
@@ -120,10 +123,21 @@ insertStyle('playground', `
 
   renderCluster();
 
-  modeler.get('eventBus').on('credentialEditor.saved', renderCluster);
+  const controllerRoot = createRoot(root.querySelector('.controller'));
+
+  controllerRoot.render(controllerElement(modeler, {
+    host,
+    onSaved() {
+      refresh();
+      renderCluster();
+    },
+    onError(error) {
+      console.error(error);
+    }
+  }));
 
   root.querySelector('[data-option="fail"]').addEventListener('change', event => {
-    host.failNextWrite = event.target.checked ? new Error('The simulated cluster refused this credential.') : null;
+    host.failWrites = event.target.checked ? new Error('The simulated cluster refused this credential.') : null;
   });
 
   // then
@@ -131,6 +145,7 @@ insertStyle('playground', `
   expect(modeler.get('elementTemplates').getAll()).to.have.length(elementTemplates.length);
 
   if (!singleStart) {
+    controllerRoot.unmount();
     modeler.destroy();
     root.remove();
   }

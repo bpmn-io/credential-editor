@@ -14,10 +14,14 @@ credential is persisted.
 * `src/core` — pure logic: credential IDs, secret references, template form
   schema, value and metadata mapping. No DOM, no React.
 * `src/ui` — the editor dialog, built on `@camunda/design-system`.
-* `src/CredentialEditorModule.js` — diagram-js module. Reacts to the
+* `src/orchestration.js` — what happens around the dialog, without React:
+  resolve the template, load stored values and secrets, write through the host.
+* `src/CredentialEditorController.js` — React component, rendered by the host
+  application in its own tree (like `variable-outline`). Reacts to the
   `configuration.create`, `configuration.edit` and `configuration.upgrade`
   events of [`bpmn-js-element-templates`](https://github.com/bpmn-io/bpmn-js-element-templates),
-  opens the editor, and fires `configuration.created` once saved.
+  opens the editor, and fires `configuration.created` once saved. It is not a
+  diagram-js module and must not own a React root.
 * The host application supplies a `CredentialHost` (see `src/host.js`) that
   reads and writes credentials. There is no backend or connection logic in
   this repository, and there must not be.
