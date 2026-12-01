@@ -6,6 +6,9 @@
     "assets",
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./dist/index.mjs",
     "./assets/*.css": "./assets/*.css",
