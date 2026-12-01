@@ -32,7 +32,8 @@ import {
  * writes through the host, and reports back with `configuration.created` so the
  * chooser selects a new credential.
  *
- * Render it once, below a `TooltipProvider` of the design system.
+ * Render it once, below a `TooltipProvider` of the design system. It renders
+ * nothing, and listens to nothing, if the modeler has no element templates.
  *
  * @param { {
  *   injector: Object,
@@ -72,9 +73,14 @@ export default function CredentialEditorController(props) {
   }, []);
 
   useEffect(() => {
-    const eventBus = injector.get('eventBus');
-    const configurationInstances = injector.get('configurationInstances');
-    const configurationTemplates = injector.get('configurationTemplates');
+    const eventBus = injector.get('eventBus', false);
+    const configurationInstances = injector.get('configurationInstances', false);
+    const configurationTemplates = injector.get('configurationTemplates', false);
+
+    // without element templates there is no chooser to serve
+    if (!eventBus || !configurationInstances || !configurationTemplates) {
+      return;
+    }
 
     const reportError = error => latest.current.onError?.(error);
 

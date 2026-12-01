@@ -6,6 +6,8 @@ All notable changes to [@bpmn-io/credential-editor](https://github.com/bpmn-io/c
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FIX`: do not require element templates to render the controller
+
 ### 0.1.0
 
 - Initial release.
