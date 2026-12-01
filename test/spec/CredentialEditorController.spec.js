@@ -2,6 +2,8 @@ import { expect } from 'chai';
 
 import sinon from 'sinon';
 
+import Modeler from 'bpmn-js/lib/Modeler';
+
 import { render, screen, waitFor, within } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
@@ -419,6 +421,29 @@ describe('<CredentialEditorController>', function() {
 
       expect(laterHost.credentials.size).to.equal(1);
       expect(host.calls.filter(([ method ]) => method === 'createCredential')).to.be.empty;
+    });
+
+  });
+
+
+  describe('without element templates', function() {
+
+    it('should render nothing', async function() {
+
+      // given
+      const plainModeler = new Modeler({ container });
+
+      // when
+      view = render(controllerElement(plainModeler, { host: new InMemoryCredentialHost(), onSaved: sinon.spy(), onError: sinon.spy() }));
+
+      plainModeler.get('eventBus').fire('configuration.create', BASIC_AUTH);
+
+      // then
+      expect(screen.queryByRole('dialog')).not.to.exist;
+
+      // cleanup
+      view.unmount();
+      plainModeler.destroy();
     });
 
   });
