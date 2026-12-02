@@ -39,20 +39,24 @@ import {
  *   injector: Object,
  *   host: CredentialHost|null,
  *   onSaved?: (event: { mode: 'create'|'edit'|'upgrade', instance: ConfigurationInstance }) => void,
- *   onError?: (error: Error) => void
+ *   onError?: (error: Error) => void,
+ *   onOpenChange?: (open: boolean) => void
  * } } props
  *
  * `injector` is the injector of the bpmn-js modeler. `onSaved` is called after
  * a credential was written, so the host can refresh what it feeds into
  * `configurationInstances`. `onError` is called if the editor could not open or
- * stored data could not be loaded.
+ * stored data could not be loaded. `onOpenChange` is called with `true` when the
+ * editor opens and with `false` once it closed, to tie what has to live as long
+ * as the editor (e.g. keyboard handling) to it.
  */
 export default function CredentialEditorController(props) {
   const {
     injector,
     host,
     onSaved,
-    onError
+    onError,
+    onOpenChange
   } = props;
 
   const [ session, setSession ] = useState(null);
@@ -61,7 +65,7 @@ export default function CredentialEditorController(props) {
   const latest = useRef({});
 
   useLayoutEffect(() => {
-    latest.current = { host, onSaved, onError };
+    latest.current = { host, onSaved, onError, onOpenChange };
   });
 
   const sessionId = useRef(0);
@@ -159,6 +163,18 @@ export default function CredentialEditorController(props) {
       close();
     };
   }, [ injector ]);
+
+  const isOpen = !!session;
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    latest.current.onOpenChange?.(true);
+
+    return () => latest.current.onOpenChange?.(false);
+  }, [ isOpen ]);
 
   if (!session) {
     return null;

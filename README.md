@@ -46,6 +46,7 @@ It reports back with `configuration.created` on the event bus, which makes the c
 | `host` | The [host](#host). May be `null` or change at any time; the editor does not open without one. |
 | `onSaved` | Called with `{ mode, instance }` after a credential was created or updated |
 | `onError` | Called with an `Error` if the editor could not open or stored data could not be loaded |
+| `onOpenChange` | Called with `true` when the editor opens and `false` once it closed, e.g. to tie keyboard handling to it |
 
 The editor requires `react` and [`@camunda/design-system`](https://github.com/camunda/design-system). Render a `TooltipProvider` of the design system once, as it recommends.
 
