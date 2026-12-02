@@ -449,6 +449,77 @@ describe('<CredentialEditorController>', function() {
   });
 
 
+  describe('onOpenChange', function() {
+
+    let onOpenChange;
+
+    beforeEach(async function() {
+      await bootstrap();
+
+      onOpenChange = sinon.spy();
+
+      view.rerender(controllerElement(modeler, { host, onSaved, onError, onOpenChange }));
+    });
+
+    const open = () => eventBus().fire('configuration.create', {
+      element: modeler.get('elementRegistry').get('Task_Unbound'),
+      ...BASIC_AUTH
+    });
+
+
+    it('should not report before the editor opens', function() {
+
+      // then
+      expect(onOpenChange).not.to.have.been.called;
+    });
+
+
+    it('should report opening once', async function() {
+
+      // when
+      open();
+
+      await dialog('Add credential');
+
+      // then
+      expect(onOpenChange).to.have.been.calledOnceWithExactly(true);
+    });
+
+
+    it('should report closing', async function() {
+
+      // given
+      open();
+
+      await dialog('Add credential');
+
+      // when
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      // then
+      await waitFor(() => expect(onOpenChange).to.have.been.calledTwice);
+
+      expect(onOpenChange.secondCall).to.have.been.calledWithExactly(false);
+    });
+
+
+    it('should report closing on unmount', async function() {
+
+      // given
+      open();
+
+      await dialog('Add credential');
+
+      // when
+      view.unmount();
+
+      // then
+      expect(onOpenChange.lastCall).to.have.been.calledWithExactly(false);
+    });
+
+  });
+
+
   describe('unmount', function() {
 
     it('should stop listening', async function() {
