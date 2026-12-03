@@ -6,8 +6,11 @@ All notable changes to [@bpmn-io/credential-editor](https://github.com/bpmn-io/c
 
 ___Note:__ Yet to be released changes appear here._
 
-* `FEAT`: add `onOpenChange` to the controller
-* `FIX`: do not require element templates to render the controller
+### 0.2.0
+
+* `FEAT`: add `onOpenChange` to the controller ([#2](https://github.com/bpmn-io/credential-editor/pull/2))
+* `FIX`: do not require element templates to render the controller ([#1](https://github.com/bpmn-io/credential-editor/pull/1))
+* `FIX`: do not open or write without a configuration template ([#3](https://github.com/bpmn-io/credential-editor/pull/3))
 
 ### 0.1.0
 
