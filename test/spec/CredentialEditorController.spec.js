@@ -370,6 +370,41 @@ describe('<CredentialEditorController>', function() {
   });
 
 
+  describe('without configuration template', function() {
+
+    beforeEach(async function() {
+      await bootstrap({ credentials: [ OUTDATED_AWS ] });
+    });
+
+
+    it('should refuse to overwrite credential', async function() {
+
+      // given
+      const element = modeler.get('elementRegistry').get('Task_Outdated');
+      const instance = modeler.get('configurationInstances').getSelectableInstances()[ 0 ];
+      const stored = host.credentials.get('aws_archive');
+
+      eventBus().fire('configuration.edit', {
+        element,
+        instance,
+        configurationTemplate: 'unknown.template',
+        configurationTemplateVersion: 1
+      });
+
+      await dialog('Edit credential');
+
+      // when
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      // then
+      expect(await screen.findByText('The configuration template of this credential is not available.')).to.exist;
+
+      expect(host.credentials.get('aws_archive')).to.equal(stored);
+    });
+
+  });
+
+
   describe('without host', function() {
 
     it('should report error', async function() {

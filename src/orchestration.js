@@ -96,6 +96,10 @@ export async function writeCredential(options) {
     result
   } = options;
 
+  if (!configurationTemplate) {
+    throw new Error('The configuration template of this credential is not available.');
+  }
+
   const credential = {
     name: result.name,
     value: buildCredentialValue(configurationTemplate, result.values),
