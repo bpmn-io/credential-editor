@@ -97,9 +97,13 @@ export default function CredentialEditorController(props) {
         return;
       }
 
-      const id = ++sessionId.current;
-
       const configurationTemplate = resolveConfigurationTemplate(configurationTemplates, event);
+
+      if (!configurationTemplate) {
+        return;
+      }
+
+      const id = ++sessionId.current;
 
       const properties = getTemplateProperties(configurationTemplate);
 
