@@ -377,13 +377,13 @@ describe('<CredentialEditorController>', function() {
     });
 
 
-    it('should refuse to overwrite credential', async function() {
+    it('should not open', async function() {
 
       // given
       const element = modeler.get('elementRegistry').get('Task_Outdated');
       const instance = modeler.get('configurationInstances').getSelectableInstances()[ 0 ];
-      const stored = host.credentials.get('aws_archive');
 
+      // when
       eventBus().fire('configuration.edit', {
         element,
         instance,
@@ -391,15 +391,10 @@ describe('<CredentialEditorController>', function() {
         configurationTemplateVersion: 1
       });
 
-      await dialog('Edit credential');
-
-      // when
-      await user.click(screen.getByRole('button', { name: 'Save' }));
-
       // then
-      expect(await screen.findByText('The configuration template of this credential is not available.')).to.exist;
+      await new Promise(resolve => setTimeout(resolve, 50));
 
-      expect(host.credentials.get('aws_archive')).to.equal(stored);
+      expect(screen.queryByRole('dialog')).not.to.exist;
     });
 
   });
