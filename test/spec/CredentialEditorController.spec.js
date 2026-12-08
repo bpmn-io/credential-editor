@@ -347,7 +347,7 @@ describe('<CredentialEditorController>', function() {
     });
 
 
-    it('should fall back to defaults if stored value cannot be read', async function() {
+    it('should not open if stored value cannot be read', async function() {
 
       // given
       const error = onError;
@@ -358,13 +358,9 @@ describe('<CredentialEditorController>', function() {
       eventBus().fire('configuration.edit', { element, instance: instance(), ...AWS });
 
       // then
-      await dialog('Edit credential');
-
       await waitFor(() => expect(error).to.have.been.calledOnce);
 
-      await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading credential' })).not.to.exist);
-
-      expect(screen.getByLabelText(/Region/).value).to.equal('');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.to.exist);
     });
 
   });

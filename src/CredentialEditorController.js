@@ -132,7 +132,7 @@ export default function CredentialEditorController(props) {
         (stored ? loadCredentialValues(host, instance, properties) : Promise.resolve({})).catch(error => {
           reportError(error);
 
-          return {};
+          return null;
         }),
         loadSecretReferences(host, properties).catch(error => {
           reportError(error);
@@ -140,6 +140,13 @@ export default function CredentialEditorController(props) {
           return null;
         })
       ]);
+
+      // saving defaults over a credential that could not be read would overwrite it
+      if (!storedValues) {
+        setSession(current => current?.id === id ? null : current);
+
+        return;
+      }
 
       setSession(current => current?.id === id
         ? {
