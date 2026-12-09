@@ -6,6 +6,10 @@ All notable changes to [@bpmn-io/credential-editor](https://github.com/bpmn-io/c
 
 ___Note:__ Yet to be released changes appear here._
 
+### 0.2.1
+
+* `FIX`: do not open the editor when a stored credential cannot be read ([#5](https://github.com/bpmn-io/credential-editor/pull/5))
+
 ### 0.2.0
 
 * `FEAT`: add `onOpenChange` to the controller ([#2](https://github.com/bpmn-io/credential-editor/pull/2))
