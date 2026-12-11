@@ -69,9 +69,16 @@ const host = {
   // optional: existing `camunda.secrets.<name>` references, to suggest them and flag missing ones
   async getSecretReferences(properties) {
     return [ 'camunda.secrets.SLACK_TOKEN' ];
+  },
+
+  // optional: check whether the credential being entered works; `null` shows nothing
+  async validateCredential({ name, value, metadata }) {
+    return { status: 'failed', message: 'Invalid token' };
   }
 };
 ```
+
+With `validateCredential`, the editor checks the input once it is complete and has not changed for a second, and shows the verdict above its buttons. It never blocks saving.
 
 See [`src/host.js`](./src/host.js) for the details. What stays with your application:
 

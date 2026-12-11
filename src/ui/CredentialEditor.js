@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  StatusIcon,
   Text
 } from '@camunda/design-system';
 
@@ -28,11 +29,13 @@ import ComboBox from './ComboBox';
 
 import useDebouncedValue from './useDebouncedValue';
 
+import useValidation from './useValidation';
+
 import { renderDescription } from './description';
 
 import { getFieldError, isFieldRequired } from '../core/config';
 
-import { CREDENTIAL_REFERENCE_PREFIX } from '../core/credential';
+import { buildCredentialValue, CREDENTIAL_REFERENCE_PREFIX } from '../core/credential';
 
 import {
   generateCredentialIdSuffix,
@@ -69,6 +72,14 @@ const SECRET_MANAGEMENT_DOCS_URL = 'https://docs.camunda.io/docs/components/conc
 
 const EMPTY_CHOICE_LABEL = 'None';
 
+/** how long the input must stay unchanged before it is validated */
+const VALIDATION_DELAY = 1000;
+
+const VALIDATION_MESSAGES = {
+  ok: 'Connection works',
+  failed: 'Connection failed'
+};
+
 const EMPTY = {};
 
 const SecretDocsLink = () => (
@@ -78,6 +89,7 @@ const SecretDocsLink = () => (
 /**
  * @typedef { import('../host').ConfigurationTemplate } ConfigurationTemplate
  * @typedef { import('../host').ConfigurationInstance } ConfigurationInstance
+ * @typedef { import('../host').CredentialValidation } CredentialValidation
  *
  * @typedef { {
  *   displayName: string,
@@ -100,8 +112,14 @@ const SecretDocsLink = () => (
  *   displayName?: string,
  *   credentialName?: string|null,
  *   onSubmit: (result: CredentialEditorResult) => Promise<void>,
+ *   onValidate?: (result: CredentialEditorResult) => Promise<CredentialValidation|null>,
  *   onClose: () => void
  * } } props
+ *
+ * With `onValidate`, the input is validated once it is complete and stays
+ * unchanged for a second, and the verdict is shown above the buttons. A
+ * credential being created is validated only once the user changed it; one
+ * being edited is validated as loaded, too. Validation never blocks saving.
  */
 export default function CredentialEditor(props) {
   const {
@@ -114,6 +132,7 @@ export default function CredentialEditor(props) {
     displayName: initialDisplayName = '',
     credentialName: initialCredentialName = '',
     onSubmit,
+    onValidate,
     onClose
   } = props;
 
@@ -178,12 +197,37 @@ export default function CredentialEditor(props) {
 
   const duplicateCredentialName = otherCredentials.some(credential => credential.name === credentialName);
 
+  const fieldsValid = visibleFields.every(field => !getFieldError(field, values[ getFieldKey(field) ]));
+
   const canSubmit = !loading
     && !submitting
     && !getCredentialIdError(credentialName)
     && !displayNameError
     && !duplicateCredentialName
-    && visibleFields.every(field => !getFieldError(field, values[ getFieldKey(field) ]));
+    && fieldsValid;
+
+  // the values as loaded or defaulted, not yet changed by the user
+  const pristine = values === initialValues;
+
+  // a reference to a secret that does not exist cannot resolve, so checking it says nothing
+  const referencesMissingSecret = visibleFields.some(
+    field => isSecretField(field) && getMissingSecretReference(values[ getFieldKey(field) ] ?? '', secretReferences)
+  );
+
+  const validationKey = onValidate
+    && !loading
+    && !(isCreate && pristine)
+    && fieldsValid
+    && !referencesMissingSecret
+    ? JSON.stringify(buildCredentialValue(configurationTemplate, values))
+    : null;
+
+  const validation = useValidation(
+    onValidate,
+    validationKey,
+    { displayName: trimmedDisplayName, name: credentialName, values },
+    pristine ? 0 : VALIDATION_DELAY
+  );
 
   const handleDisplayNameChange = event => {
     const value = event.target.value;
@@ -437,6 +481,31 @@ export default function CredentialEditor(props) {
                     { group.properties.map(renderField) }
                   </section>
                 )) }
+
+                {
+
+                  /*
+                   * Mounted while validation is on, not only once a verdict exists, to be
+                   * announced as a live region (see secret field warnings).
+                   */
+
+                  onValidate && (
+                    <Text
+                      as="p"
+                      variant="helper"
+                      className="bio-credential-editor-validation"
+                      data-status={ validation?.status }
+                      role="status"
+                    >
+                      { validation && (
+                        <>
+                          <StatusIcon variant={ validation.status === 'ok' ? 'success' : 'danger' } />
+                          <span>{ validation.message || VALIDATION_MESSAGES[ validation.status ] }</span>
+                        </>
+                      ) }
+                    </Text>
+                  )
+                }
 
                 { error && (
                   <div ref={ errorRef }>

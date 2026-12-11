@@ -32,6 +32,11 @@
  *   metadata: ConfigurationInstance['metadata']
  * } } CredentialPayload
  *
+ * @typedef { {
+ *   status: 'ok' | 'failed',
+ *   message?: string
+ * } } CredentialValidation
+ *
  * @typedef { Object } CredentialHost
  *
  * @property { (name: string) => Promise<{ value: Object|string|null }> } getCredential
@@ -49,6 +54,15 @@
  *   List existing `camunda.secrets.<name>` references, to suggest them and flag
  *   missing ones. Resolve with `null` if they cannot be listed; no existence
  *   check is made then.
+ *
+ * @property { (credential: CredentialPayload) => Promise<CredentialValidation|null> } [validateCredential]
+ *   Check whether the credential being entered works, e.g. by connecting with
+ *   it. The editor shows the verdict above its buttons, without blocking save.
+ *   `name` is the ID the credential is or will be stored under. Resolve with
+ *   `null` to show nothing, e.g. if the check said nothing about the
+ *   credential; a rejection shows nothing either. The editor asks once the
+ *   input has settled, one check at a time, and drops answers to input that
+ *   has since changed.
  */
 
 export {};
