@@ -8,14 +8,18 @@ export default class InMemoryCredentialHost {
    * @param { {
    *   credentials?: Array<{ name: string, value: Object, metadata: Object }>,
    *   secretReferences?: string[]|null,
-   *   delay?: number
+   *   delay?: number,
+   *   validate?: (credential: import('../src/host').CredentialPayload) => import('../src/host').CredentialValidation|null
    * } } [options]
+   *
+   * With `validate`, the host validates credentials through it.
    */
   constructor(options = {}) {
     const {
       credentials = [],
       secretReferences = null,
-      delay = 0
+      delay = 0,
+      validate
     } = options;
 
     this.credentials = new Map(credentials.map(credential => [ credential.name, credential ]));
@@ -29,6 +33,16 @@ export default class InMemoryCredentialHost {
     this.failWrites = null;
 
     this.calls = [];
+
+    if (validate) {
+      this.validateCredential = async credential => {
+        this.calls.push([ 'validateCredential', credential ]);
+
+        await this._wait();
+
+        return validate(credential);
+      };
+    }
   }
 
   getCredential = async name => {

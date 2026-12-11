@@ -366,6 +366,88 @@ describe('<CredentialEditorController>', function() {
   });
 
 
+  describe('connection validation', function() {
+
+    let element;
+
+    const instance = () => modeler.get('configurationInstances').getSelectableInstances()[ 0 ];
+
+    it('should validate through host', async function() {
+
+      // given
+      await bootstrap({
+        credentials: [ OUTDATED_AWS ],
+        validate: () => ({ status: 'failed', message: 'The access key was rejected.' })
+      });
+
+      element = modeler.get('elementRegistry').get('Task_Outdated');
+
+      // when
+      eventBus().fire('configuration.edit', { element, instance: instance(), ...AWS });
+
+      // then
+      expect(await screen.findByText('The access key was rejected.')).to.exist;
+
+      const [ , credential ] = host.calls.find(([ name ]) => name === 'validateCredential');
+
+      expect(credential).to.eql({
+        name: 'aws_archive',
+        value: OUTDATED_AWS.value,
+        metadata: { ...OUTDATED_AWS.metadata, configurationTemplateVersion: 2 }
+      });
+    });
+
+
+    it('should drop verdict of replaced host', async function() {
+
+      // given
+      await bootstrap({
+        credentials: [ OUTDATED_AWS ],
+        delay: 300,
+        validate: () => ({ status: 'ok', message: 'Checked by the first host' })
+      });
+
+      element = modeler.get('elementRegistry').get('Task_Outdated');
+
+      eventBus().fire('configuration.edit', { element, instance: instance(), ...AWS });
+
+      await waitFor(() => expect(host.calls.some(([ name ]) => name === 'validateCredential')).to.be.true);
+
+      const otherHost = new InMemoryCredentialHost({
+        credentials: [ OUTDATED_AWS ],
+        validate: () => ({ status: 'ok', message: 'Checked by the second host' })
+      });
+
+      // when
+      view.rerender(controllerElement(modeler, { host: otherHost, onSaved, onError }));
+
+      await new Promise(resolve => setTimeout(resolve, 600));
+
+      // then
+      expect(screen.queryByText('Checked by the first host')).not.to.exist;
+    });
+
+
+    it('should not validate without host support', async function() {
+
+      // given
+      await bootstrap({ credentials: [ OUTDATED_AWS ] });
+
+      element = modeler.get('elementRegistry').get('Task_Outdated');
+
+      // when
+      eventBus().fire('configuration.edit', { element, instance: instance(), ...AWS });
+
+      await dialog('Edit credential');
+      await waitFor(() => expect(screen.getByLabelText(/Region/).value).to.equal('eu-west-1'));
+
+      // then
+      expect(document.querySelector('.bio-credential-editor-validation')).not.to.exist;
+    });
+
+  });
+
+
   describe('without configuration template', function() {
 
     beforeEach(async function() {

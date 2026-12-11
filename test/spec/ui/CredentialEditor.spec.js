@@ -345,6 +345,304 @@ describe('<CredentialEditor>', function() {
   });
 
 
+  describe('connection validation', function() {
+
+    const FILLED = { username: 'jane', password: 'camunda.secrets.JANE' };
+
+    // longer than the editor waits for input to settle
+    const settled = () => new Promise(resolve => setTimeout(resolve, 1300));
+
+    const statusLine = () => document.querySelector('.bio-credential-editor-validation');
+
+    function renderValidatingEditor(props = {}) {
+      const onValidate = sinon.stub().resolves({ status: 'ok', message: 'Connection works' });
+
+      const result = renderEditor({
+        secretReferences: [ 'camunda.secrets.JANE' ],
+        onValidate,
+        ...props
+      });
+
+      return { ...result, onValidate };
+    }
+
+    async function fill() {
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'camunda.secrets.JANE');
+    }
+
+
+    it('should show working connection once input settled', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // when
+      await fill();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+
+      expect(await screen.findByText('Connection works', {}, { timeout: 2000 })).to.exist;
+      expect(statusLine().dataset.status).to.equal('ok');
+
+      expect(onValidate).to.have.been.calledOnce;
+
+      const result = onValidate.firstCall.args[0];
+
+      expect(result.displayName).to.equal('Report upload');
+      expect(result.name).to.match(/^report_upload_[a-z0-9]{6}$/);
+      expect(result.values).to.eql(FILLED);
+    });
+
+
+    it('should show failure', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      onValidate.resolves({ status: 'failed', message: 'Authentication failed: invalid password' });
+
+      // when
+      await fill();
+
+      // then
+      expect(await screen.findByText('Authentication failed: invalid password', {}, { timeout: 2000 })).to.exist;
+      expect(statusLine().dataset.status).to.equal('failed');
+    });
+
+
+    it('should not block saving on failure', async function() {
+
+      // given
+      const { onValidate, onSubmit } = renderValidatingEditor();
+
+      onValidate.resolves({ status: 'failed', message: 'Connection refused' });
+
+      await fill();
+
+      await screen.findByText('Connection refused', {}, { timeout: 2000 });
+
+      // when
+      await user.click(submitButton());
+
+      // then
+      expect(onSubmit).to.have.been.calledOnce;
+    });
+
+
+    it('should fall back to default message', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      onValidate.resolves({ status: 'failed' });
+
+      // when
+      await fill();
+
+      // then
+      expect(await screen.findByText('Connection failed', {}, { timeout: 2000 })).to.exist;
+    });
+
+
+    it('should show nothing without verdict', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      onValidate.resolves(null);
+
+      // when
+      await fill();
+      await settled();
+
+      // then
+      expect(onValidate).to.have.been.calledOnce;
+      expect(statusLine().textContent).to.equal('');
+    });
+
+
+    it('should show nothing if validation fails', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      onValidate.rejects(new Error('network down'));
+
+      // when
+      await fill();
+      await settled();
+
+      // then
+      expect(onValidate).to.have.been.calledOnce;
+      expect(statusLine().textContent).to.equal('');
+    });
+
+
+    it('should not validate incomplete input', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await settled();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+    });
+
+
+    it('should not validate reference to missing secret', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'camunda.secrets.NOPE');
+      await settled();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+    });
+
+
+    it('should not validate new credential before it changed', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor({ initialValues: FILLED });
+
+      // when
+      await settled();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+    });
+
+
+    it('should validate stored credential right away', async function() {
+
+      // when
+      const { onValidate } = renderValidatingEditor({
+        mode: 'edit',
+        credentialName: 'existing_abc123',
+        initialValues: FILLED
+      });
+
+      // then
+      await waitFor(() => expect(onValidate).to.have.been.calledOnce, { timeout: 500 });
+
+      expect(onValidate.firstCall.args[0].values).to.eql(FILLED);
+      expect(await screen.findByText('Connection works')).to.exist;
+    });
+
+
+    it('should validate one draft at a time, ignoring outdated answers', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      let answerFirst;
+
+      onValidate.onFirstCall().returns(new Promise(resolve => {
+        answerFirst = resolve;
+      }));
+
+      onValidate.onSecondCall().resolves({ status: 'failed', message: 'Unknown user' });
+
+      await fill();
+
+      await waitFor(() => expect(onValidate).to.have.been.calledOnce, { timeout: 2000 });
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'x');
+      await settled();
+
+      // then
+      // the second draft waits for the first answer
+      expect(onValidate).to.have.been.calledOnce;
+
+      // when
+      answerFirst({ status: 'ok', message: 'Connection works' });
+
+      // then
+      await waitFor(() => expect(onValidate).to.have.been.calledTwice);
+
+      expect(onValidate.secondCall.args[0].values.username).to.equal('janex');
+      expect(screen.queryByText('Connection works')).not.to.exist;
+
+      expect(await screen.findByText('Unknown user')).to.exist;
+    });
+
+
+    it('should let a draft changed after settling wait for its own delay', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      let answerFirst;
+
+      onValidate.onFirstCall().returns(new Promise(resolve => {
+        answerFirst = resolve;
+      }));
+
+      await fill();
+
+      await waitFor(() => expect(onValidate).to.have.been.calledOnce, { timeout: 2000 });
+
+      // a second draft settles while the first is checked
+      await user.type(screen.getByLabelText(/Username/), 'x');
+      await settled();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'y');
+
+      answerFirst({ status: 'ok', message: 'Connection works' });
+
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      // then
+      expect(onValidate).to.have.been.calledOnce;
+
+      await waitFor(() => expect(onValidate).to.have.been.calledTwice, { timeout: 2000 });
+
+      expect(onValidate.secondCall.args[0].values.username).to.equal('janexy');
+    });
+
+
+    it('should hide verdict once input changed', async function() {
+
+      // given
+      renderValidatingEditor();
+
+      await fill();
+
+      await screen.findByText('Connection works', {}, { timeout: 2000 });
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'x');
+
+      // then
+      expect(screen.queryByText('Connection works')).not.to.exist;
+    });
+
+
+    it('should not render status line without onValidate', async function() {
+
+      // when
+      renderEditor();
+
+      await fill();
+
+      // then
+      expect(statusLine()).not.to.exist;
+    });
+
+  });
+
+
   describe('edit', function() {
 
     it('should keep ID, and not suggest a new one', async function() {

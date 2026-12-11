@@ -78,10 +78,15 @@ insertStyle('playground', `
 (singleStart === 'playground' ? it.only : it)('should boot playground', async function() {
 
   // given
+  let validationFails = false;
+
   const host = new InMemoryCredentialHost({
     credentials: SAMPLE_CREDENTIALS,
     secretReferences: SECRET_REFERENCES,
-    delay: 400
+    delay: 400,
+    validate: () => validationFails
+      ? { status: 'failed', message: 'The simulated cluster could not connect with this credential.' }
+      : { status: 'ok', message: 'Connection works' }
   });
 
   const root = document.createElement('div');
@@ -96,6 +101,7 @@ insertStyle('playground', `
       <h4>Simulated cluster (in memory)</h4>
       <div>
         <label><input type="checkbox" data-option="fail"> Fail saves</label>
+        <label><input type="checkbox" data-option="fail-validation"> Fail validation</label>
       </div>
       <pre data-output></pre>
     </div>
@@ -138,6 +144,10 @@ insertStyle('playground', `
 
   root.querySelector('[data-option="fail"]').addEventListener('change', event => {
     host.failWrites = event.target.checked ? new Error('The simulated cluster refused this credential.') : null;
+  });
+
+  root.querySelector('[data-option="fail-validation"]').addEventListener('change', event => {
+    validationFails = event.target.checked;
   });
 
   // then
