@@ -23,7 +23,7 @@ credential is persisted.
   opens the editor, and fires `configuration.created` once saved. It is not a
   diagram-js module and must not own a React root.
 * The host application supplies a `CredentialHost` (see `src/host.js`) that
-  reads and writes credentials. There is no backend or connection logic in
+  reads and writes credentials, and may validate the one being entered. There is no backend or connection logic in
   this repository, and there must not be.
 
 Listing credentials, availability, permissions and connection state stay with

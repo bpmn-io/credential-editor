@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  SpinnerIcon,
+  StatusIcon,
   Text
 } from '@camunda/design-system';
 
@@ -28,11 +30,13 @@ import ComboBox from './ComboBox';
 
 import useDebouncedValue from './useDebouncedValue';
 
+import useValidation from './useValidation';
+
 import { renderDescription } from './description';
 
 import { getFieldError, isFieldRequired } from '../core/config';
 
-import { CREDENTIAL_REFERENCE_PREFIX } from '../core/credential';
+import { buildCredentialValue, CREDENTIAL_REFERENCE_PREFIX } from '../core/credential';
 
 import {
   generateCredentialIdSuffix,
@@ -69,6 +73,41 @@ const SECRET_MANAGEMENT_DOCS_URL = 'https://docs.camunda.io/docs/components/conc
 
 const EMPTY_CHOICE_LABEL = 'None';
 
+/** how long the input must stay unchanged before it is validated */
+const VALIDATION_DELAY = 1000;
+
+const VALIDATION_MESSAGES = {
+  ok: 'The connection works.',
+  failed: 'Connection failed',
+  checking: 'Checking the connection…',
+  waiting: 'Fill in all required fields to check the connection.',
+  waitingForSecret: 'Use an existing secret to check the connection.',
+  plainText: 'Use secrets to check connection.'
+};
+
+const VALIDATION_ICON_VARIANTS = {
+  ok: 'success',
+  failed: 'danger',
+  waiting: 'info',
+  plainText: 'warning'
+};
+
+/**
+ * Why the input is not validated. Missing input comes first: advice on secrets
+ * only makes sense once everything required is filled in.
+ */
+function getUnvalidatedState({ inputComplete, hasPlainTextSecret, referencesUnusableSecret }) {
+  if (!inputComplete) {
+    return { status: 'waiting', message: VALIDATION_MESSAGES.waiting };
+  }
+
+  if (hasPlainTextSecret) {
+    return { status: 'plainText', message: VALIDATION_MESSAGES.plainText };
+  }
+
+  return { status: 'waiting', message: VALIDATION_MESSAGES.waitingForSecret };
+}
+
 const EMPTY = {};
 
 const SecretDocsLink = () => (
@@ -78,6 +117,7 @@ const SecretDocsLink = () => (
 /**
  * @typedef { import('../host').ConfigurationTemplate } ConfigurationTemplate
  * @typedef { import('../host').ConfigurationInstance } ConfigurationInstance
+ * @typedef { import('../host').CredentialValidation } CredentialValidation
  *
  * @typedef { {
  *   displayName: string,
@@ -100,8 +140,14 @@ const SecretDocsLink = () => (
  *   displayName?: string,
  *   credentialName?: string|null,
  *   onSubmit: (result: CredentialEditorResult) => Promise<void>,
+ *   onValidate?: (result: CredentialEditorResult) => Promise<CredentialValidation|null>,
  *   onClose: () => void
  * } } props
+ *
+ * With `onValidate`, the input is validated once it is complete and stays
+ * unchanged for a second, and the verdict is shown next to the buttons. A
+ * credential being created is validated only once the user changed it; one
+ * being edited is validated as loaded, too. Validation never blocks saving.
  */
 export default function CredentialEditor(props) {
   const {
@@ -114,6 +160,7 @@ export default function CredentialEditor(props) {
     displayName: initialDisplayName = '',
     credentialName: initialCredentialName = '',
     onSubmit,
+    onValidate,
     onClose
   } = props;
 
@@ -178,12 +225,57 @@ export default function CredentialEditor(props) {
 
   const duplicateCredentialName = otherCredentials.some(credential => credential.name === credentialName);
 
+  const fieldsValid = visibleFields.every(field => !getFieldError(field, values[ getFieldKey(field) ]));
+
   const canSubmit = !loading
     && !submitting
     && !getCredentialIdError(credentialName)
     && !displayNameError
     && !duplicateCredentialName
-    && visibleFields.every(field => !getFieldError(field, values[ getFieldKey(field) ]));
+    && fieldsValid;
+
+  // the values as loaded or defaulted, not yet changed by the user
+  const pristine = values === initialValues;
+
+  // plain text must not be sent for checking, a credential should reference its secrets
+  const hasPlainTextSecret = visibleFields.some(
+    field => isPlainTextSecretValue(field, values[ getFieldKey(field) ])
+  );
+
+  // a reference to a secret that does not exist cannot resolve, so checking it says nothing;
+  // neither does a reference without a name
+  const referencesUnusableSecret = visibleFields.some(field => {
+    const value = values[ getFieldKey(field) ] ?? '';
+
+    return isIncompleteSecretReference(field, value)
+      || (isSecretField(field) && getMissingSecretReference(value, secretReferences));
+  });
+
+  const validationKey = onValidate
+    && !loading
+    && !(isCreate && pristine)
+    && fieldsValid
+    && !hasPlainTextSecret
+    && !referencesUnusableSecret
+    ? JSON.stringify(buildCredentialValue(configurationTemplate, values))
+    : null;
+
+  const verdict = useValidation(
+    onValidate,
+    validationKey,
+    { displayName: trimmedDisplayName, name: credentialName, values },
+    pristine ? 0 : VALIDATION_DELAY
+  );
+
+  const validation = verdict || (onValidate && validationKey === null && !loading
+    ? getUnvalidatedState({
+      inputComplete: fieldsValid && !(isCreate && pristine),
+      hasPlainTextSecret,
+      referencesUnusableSecret
+    })
+    : null);
+
+  const validationMessage = validation && (validation.message || VALIDATION_MESSAGES[ validation.status ]);
 
   const handleDisplayNameChange = event => {
     const value = event.target.value;
@@ -448,6 +540,31 @@ export default function CredentialEditor(props) {
           </DialogBody>
 
           <DialogFooter>
+            {
+
+              /*
+               * Mounted while validation is on, not only once a state exists, to be
+               * announced as a live region (see secret field warnings).
+               */
+
+              onValidate && (
+                <div
+                  className="bio-credential-editor-validation"
+                  data-status={ validation?.status }
+                  role="status"
+                >
+                  { validation && (
+                    <>
+                      { validation.status === 'checking'
+                        ? <SpinnerIcon />
+                        : <StatusIcon variant={ VALIDATION_ICON_VARIANTS[ validation.status ] } /> }
+                      <span title={ validationMessage }>{ validationMessage }</span>
+                    </>
+                  ) }
+                </div>
+              )
+            }
+
             <Button type="button" variant="secondary" onClick={ onClose } disabled={ submitting }>
               Cancel
             </Button>

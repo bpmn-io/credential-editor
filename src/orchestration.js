@@ -9,6 +9,9 @@ import {
  * @typedef { import('./host').CredentialHost } CredentialHost
  * @typedef { import('./host').ConfigurationInstance } ConfigurationInstance
  * @typedef { import('./host').ConfigurationTemplate } ConfigurationTemplate
+ * @typedef { import('./host').CredentialPayload } CredentialPayload
+ * @typedef { import('./host').CredentialValidation } CredentialValidation
+ * @typedef { import('./ui/CredentialEditor').CredentialEditorResult } CredentialEditorResult
  *
  * @typedef { {
  *   element?: Object,
@@ -82,7 +85,7 @@ export async function loadSecretReferences(host, properties) {
  *   mode: 'create'|'edit'|'upgrade',
  *   event: ChooserEvent,
  *   configurationTemplate: ConfigurationTemplate|null,
- *   result: { displayName: string, name: string, values: Object<string, string> }
+ *   result: CredentialEditorResult
  * } } options
  *
  * @return {Promise<ConfigurationInstance>} the credential as written
@@ -90,22 +93,10 @@ export async function loadSecretReferences(host, properties) {
 export async function writeCredential(options) {
   const {
     host,
-    mode,
-    event,
-    configurationTemplate,
-    result
+    mode
   } = options;
 
-  const credential = {
-    name: result.name,
-    value: buildCredentialValue(configurationTemplate, result.values),
-    metadata: buildCredentialMetadata({
-      configurationTemplate,
-      configurationTemplateVersion: event.configurationTemplateVersion,
-      instance: event.instance,
-      displayName: result.displayName
-    })
-  };
+  const credential = toCredentialPayload(options);
 
   if (mode === 'create') {
     await host.createCredential(credential);
@@ -116,6 +107,56 @@ export async function writeCredential(options) {
   return {
     name: credential.name,
     metadata: credential.metadata
+  };
+}
+
+/**
+ * Check the credential being entered through the host, as it would be written.
+ *
+ * @param { {
+ *   host: CredentialHost,
+ *   event: ChooserEvent,
+ *   configurationTemplate: ConfigurationTemplate|null,
+ *   result: CredentialEditorResult
+ * } } options
+ *
+ * @return {Promise<CredentialValidation|null>} the verdict, or `null` if there is none to show
+ */
+export async function validateCredential(options) {
+  const { host } = options;
+
+  if (!host.validateCredential) {
+    return null;
+  }
+
+  return host.validateCredential(toCredentialPayload(options));
+}
+
+/**
+ * @param { {
+ *   event: ChooserEvent,
+ *   configurationTemplate: ConfigurationTemplate|null,
+ *   result: CredentialEditorResult
+ * } } options
+ *
+ * @return {CredentialPayload}
+ */
+function toCredentialPayload(options) {
+  const {
+    event,
+    configurationTemplate,
+    result
+  } = options;
+
+  return {
+    name: result.name,
+    value: buildCredentialValue(configurationTemplate, result.values),
+    metadata: buildCredentialMetadata({
+      configurationTemplate,
+      configurationTemplateVersion: event.configurationTemplateVersion,
+      instance: event.instance,
+      displayName: result.displayName
+    })
   };
 }
 

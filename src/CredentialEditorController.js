@@ -14,6 +14,7 @@ import {
   loadCredentialValues,
   loadSecretReferences,
   resolveConfigurationTemplate,
+  validateCredential,
   withTemplateIcon,
   writeCredential
 } from './orchestration';
@@ -225,6 +226,24 @@ export default function CredentialEditorController(props) {
     }
   };
 
+  const handleValidate = async result => {
+    const { host } = latest.current;
+
+    const {
+      event,
+      configurationTemplate
+    } = session;
+
+    if (!host) {
+      return null;
+    }
+
+    const validation = await validateCredential({ host, event, configurationTemplate, result });
+
+    // a replaced host may connect elsewhere; its verdict says nothing about the new one
+    return latest.current.host === host ? validation : null;
+  };
+
   const {
     mode,
     configurationTemplate,
@@ -247,6 +266,7 @@ export default function CredentialEditorController(props) {
       displayName={ displayName }
       credentialName={ credentialName }
       onSubmit={ handleSubmit }
+      onValidate={ host?.validateCredential ? handleValidate : undefined }
       onClose={ close }
     />
   );
