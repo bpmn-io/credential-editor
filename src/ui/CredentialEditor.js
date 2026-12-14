@@ -78,7 +78,7 @@ const VALIDATION_DELAY = 1000;
 
 const VALIDATION_MESSAGES = {
   ok: 'The connection works.',
-  failed: 'The connection failed.',
+  failed: 'Connection failed',
   checking: 'Checking the connection…',
   waiting: 'Fill in all required fields to check the connection.',
   waitingForSecret: 'Use an existing secret to check the connection.',

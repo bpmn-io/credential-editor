@@ -442,7 +442,7 @@ describe('<CredentialEditor>', function() {
       await fill();
 
       // then
-      expect(await screen.findByText('The connection failed.', {}, { timeout: 2000 })).to.exist;
+      expect(await screen.findByText('Connection failed', {}, { timeout: 2000 })).to.exist;
     });
 
 

@@ -85,7 +85,7 @@ insertStyle('playground', `
     secretReferences: SECRET_REFERENCES,
     delay: 400,
     validate: () => validationFails
-      ? { status: 'failed', message: 'The simulated cluster could not connect with this credential.' }
+      ? { status: 'failed', message: 'Connection failed' }
       : { status: 'ok', message: 'Connection works' }
   });
 
