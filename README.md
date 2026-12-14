@@ -78,7 +78,7 @@ const host = {
 };
 ```
 
-With `validateCredential`, the editor checks the input once it is complete and has not changed for a second, and shows the verdict next to its buttons. Until then it shows that it is waiting for required input, or checking. It never blocks saving.
+With `validateCredential`, the editor checks the input once it is complete and has not changed for a second, and shows the verdict next to its buttons. Until then it shows that it is waiting for required input, or checking. It does not check while a secret field holds plain text, and recommends referencing a secret instead. It never blocks saving.
 
 See [`src/host.js`](./src/host.js) for the details. What stays with your application:
 

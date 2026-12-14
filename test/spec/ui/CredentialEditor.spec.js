@@ -513,6 +513,78 @@ describe('<CredentialEditor>', function() {
     });
 
 
+    it('should not validate plain text secret', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'hunter2');
+      await settled();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+
+      expect(statusLine().dataset.status).to.equal('plainText');
+      expect(statusLine().textContent).to.contain('Use secrets');
+    });
+
+
+    it('should ask for required fields before warning about plain text', async function() {
+
+      // given
+      renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Password/), 'hunter2');
+
+      // then
+      expect(statusLine().dataset.status).to.equal('waiting');
+      expect(statusLine().textContent).to.contain('Fill in all required fields');
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+
+      // then
+      expect(statusLine().dataset.status).to.equal('plainText');
+    });
+
+
+    it('should validate once plain text secret got replaced', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'hunter2');
+
+      // when
+      await user.clear(screen.getByLabelText(/Password/));
+      await user.type(screen.getByLabelText(/Password/), 'camunda.secrets.JANE');
+
+      // then
+      expect(await screen.findByText('Connection works', {}, { timeout: 2000 })).to.exist;
+      expect(onValidate).to.have.been.calledOnce;
+    });
+
+
+    it('should not validate secret reference without name', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'camunda.secrets.');
+      await settled();
+
+      // then
+      expect(onValidate).not.to.have.been.called;
+      expect(statusLine().dataset.status).to.equal('waiting');
+    });
+
+
     it('should show checking until verdict arrived', async function() {
 
       // given

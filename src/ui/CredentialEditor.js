@@ -81,20 +81,31 @@ const VALIDATION_MESSAGES = {
   failed: 'The connection failed.',
   checking: 'Checking the connection…',
   waiting: 'Fill in all required fields to check the connection.',
-  waitingForSecret: 'Use an existing secret to check the connection.'
+  waitingForSecret: 'Use an existing secret to check the connection.',
+  plainText: 'Use secrets to check connection.'
 };
 
 const VALIDATION_ICON_VARIANTS = {
   ok: 'success',
   failed: 'danger',
-  waiting: 'info'
+  waiting: 'info',
+  plainText: 'warning'
 };
 
-function getUnvalidatedState({ inputComplete }) {
-  return {
-    status: 'waiting',
-    message: VALIDATION_MESSAGES[ inputComplete ? 'waitingForSecret' : 'waiting' ]
-  };
+/**
+ * Why the input is not validated. Missing input comes first: advice on secrets
+ * only makes sense once everything required is filled in.
+ */
+function getUnvalidatedState({ inputComplete, hasPlainTextSecret, referencesUnusableSecret }) {
+  if (!inputComplete) {
+    return { status: 'waiting', message: VALIDATION_MESSAGES.waiting };
+  }
+
+  if (hasPlainTextSecret) {
+    return { status: 'plainText', message: VALIDATION_MESSAGES.plainText };
+  }
+
+  return { status: 'waiting', message: VALIDATION_MESSAGES.waitingForSecret };
 }
 
 const EMPTY = {};
@@ -226,16 +237,26 @@ export default function CredentialEditor(props) {
   // the values as loaded or defaulted, not yet changed by the user
   const pristine = values === initialValues;
 
-  // a reference to a secret that does not exist cannot resolve, so checking it says nothing
-  const referencesMissingSecret = visibleFields.some(
-    field => isSecretField(field) && getMissingSecretReference(values[ getFieldKey(field) ] ?? '', secretReferences)
+  // plain text must not be sent for checking, a credential should reference its secrets
+  const hasPlainTextSecret = visibleFields.some(
+    field => isPlainTextSecretValue(field, values[ getFieldKey(field) ])
   );
+
+  // a reference to a secret that does not exist cannot resolve, so checking it says nothing;
+  // neither does a reference without a name
+  const referencesUnusableSecret = visibleFields.some(field => {
+    const value = values[ getFieldKey(field) ] ?? '';
+
+    return isIncompleteSecretReference(field, value)
+      || (isSecretField(field) && getMissingSecretReference(value, secretReferences));
+  });
 
   const validationKey = onValidate
     && !loading
     && !(isCreate && pristine)
     && fieldsValid
-    && !referencesMissingSecret
+    && !hasPlainTextSecret
+    && !referencesUnusableSecret
     ? JSON.stringify(buildCredentialValue(configurationTemplate, values))
     : null;
 
@@ -247,7 +268,11 @@ export default function CredentialEditor(props) {
   );
 
   const validation = verdict || (onValidate && validationKey === null && !loading
-    ? getUnvalidatedState({ inputComplete: fieldsValid && !(isCreate && pristine) })
+    ? getUnvalidatedState({
+      inputComplete: fieldsValid && !(isCreate && pristine),
+      hasPlainTextSecret,
+      referencesUnusableSecret
+    })
     : null);
 
   const validationMessage = validation && (validation.message || VALIDATION_MESSAGES[ validation.status ]);
