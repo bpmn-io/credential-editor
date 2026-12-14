@@ -57,7 +57,7 @@
  *
  * @property { (credential: CredentialPayload) => Promise<CredentialValidation|null> } [validateCredential]
  *   Check whether the credential being entered works, e.g. by connecting with
- *   it. The editor shows the verdict above its buttons, without blocking save.
+ *   it. The editor shows the verdict next to its buttons, without blocking save.
  *   `name` is the ID the credential is or will be stored under. Resolve with
  *   `null` to show nothing, e.g. if the check said nothing about the
  *   credential; a rejection shows nothing either. The editor asks once the

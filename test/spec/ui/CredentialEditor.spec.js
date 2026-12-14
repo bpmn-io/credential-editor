@@ -442,7 +442,7 @@ describe('<CredentialEditor>', function() {
       await fill();
 
       // then
-      expect(await screen.findByText('Connection failed', {}, { timeout: 2000 })).to.exist;
+      expect(await screen.findByText('The connection failed.', {}, { timeout: 2000 })).to.exist;
     });
 
 
@@ -476,6 +476,87 @@ describe('<CredentialEditor>', function() {
 
       // then
       expect(onValidate).to.have.been.calledOnce;
+      expect(statusLine().textContent).to.equal('');
+    });
+
+
+    it('should wait for required fields', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      // then
+      expect(statusLine().dataset.status).to.equal('waiting');
+      expect(statusLine().textContent).to.contain('Fill in all required fields');
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+
+      // then
+      expect(statusLine().dataset.status).to.equal('waiting');
+      expect(onValidate).not.to.have.been.called;
+    });
+
+
+    it('should wait for existing secret', async function() {
+
+      // given
+      renderValidatingEditor();
+
+      // when
+      await user.type(screen.getByLabelText(/Username/), 'jane');
+      await user.type(screen.getByLabelText(/Password/), 'camunda.secrets.NOPE');
+
+      // then
+      expect(statusLine().dataset.status).to.equal('waiting');
+      expect(statusLine().textContent).to.contain('existing secret');
+    });
+
+
+    it('should show checking until verdict arrived', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      let answer;
+
+      onValidate.returns(new Promise(resolve => { answer = resolve; }));
+
+      // when
+      await fill();
+
+      // then
+      expect(statusLine().dataset.status).to.equal('checking');
+      expect(statusLine().textContent).to.contain('Checking the connection');
+
+      // when
+      await waitFor(() => expect(onValidate).to.have.been.calledOnce, { timeout: 2000 });
+
+      // then
+      expect(statusLine().dataset.status).to.equal('checking');
+
+      // when
+      answer({ status: 'ok', message: 'Connection works' });
+
+      // then
+      expect(await screen.findByText('Connection works')).to.exist;
+      expect(statusLine().dataset.status).to.equal('ok');
+    });
+
+
+    it('should stop checking if no verdict', async function() {
+
+      // given
+      const { onValidate } = renderValidatingEditor();
+
+      onValidate.resolves(null);
+
+      // when
+      await fill();
+      await settled();
+
+      // then
+      expect(statusLine().dataset.status).not.to.exist;
       expect(statusLine().textContent).to.equal('');
     });
 

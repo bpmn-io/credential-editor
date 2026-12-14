@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  SpinnerIcon,
   StatusIcon,
   Text
 } from '@camunda/design-system';
@@ -76,9 +77,25 @@ const EMPTY_CHOICE_LABEL = 'None';
 const VALIDATION_DELAY = 1000;
 
 const VALIDATION_MESSAGES = {
-  ok: 'Connection works',
-  failed: 'Connection failed'
+  ok: 'The connection works.',
+  failed: 'The connection failed.',
+  checking: 'Checking the connection…',
+  waiting: 'Fill in all required fields to check the connection.',
+  waitingForSecret: 'Use an existing secret to check the connection.'
 };
+
+const VALIDATION_ICON_VARIANTS = {
+  ok: 'success',
+  failed: 'danger',
+  waiting: 'info'
+};
+
+function getUnvalidatedState({ inputComplete }) {
+  return {
+    status: 'waiting',
+    message: VALIDATION_MESSAGES[ inputComplete ? 'waitingForSecret' : 'waiting' ]
+  };
+}
 
 const EMPTY = {};
 
@@ -117,7 +134,7 @@ const SecretDocsLink = () => (
  * } } props
  *
  * With `onValidate`, the input is validated once it is complete and stays
- * unchanged for a second, and the verdict is shown above the buttons. A
+ * unchanged for a second, and the verdict is shown next to the buttons. A
  * credential being created is validated only once the user changed it; one
  * being edited is validated as loaded, too. Validation never blocks saving.
  */
@@ -222,12 +239,18 @@ export default function CredentialEditor(props) {
     ? JSON.stringify(buildCredentialValue(configurationTemplate, values))
     : null;
 
-  const validation = useValidation(
+  const verdict = useValidation(
     onValidate,
     validationKey,
     { displayName: trimmedDisplayName, name: credentialName, values },
     pristine ? 0 : VALIDATION_DELAY
   );
+
+  const validation = verdict || (onValidate && validationKey === null && !loading
+    ? getUnvalidatedState({ inputComplete: fieldsValid && !(isCreate && pristine) })
+    : null);
+
+  const validationMessage = validation && (validation.message || VALIDATION_MESSAGES[ validation.status ]);
 
   const handleDisplayNameChange = event => {
     const value = event.target.value;
@@ -482,31 +505,6 @@ export default function CredentialEditor(props) {
                   </section>
                 )) }
 
-                {
-
-                  /*
-                   * Mounted while validation is on, not only once a verdict exists, to be
-                   * announced as a live region (see secret field warnings).
-                   */
-
-                  onValidate && (
-                    <Text
-                      as="p"
-                      variant="helper"
-                      className="bio-credential-editor-validation"
-                      data-status={ validation?.status }
-                      role="status"
-                    >
-                      { validation && (
-                        <>
-                          <StatusIcon variant={ validation.status === 'ok' ? 'success' : 'danger' } />
-                          <span>{ validation.message || VALIDATION_MESSAGES[ validation.status ] }</span>
-                        </>
-                      ) }
-                    </Text>
-                  )
-                }
-
                 { error && (
                   <div ref={ errorRef }>
                     <Alert variant="destructive" description={ error } />
@@ -517,6 +515,31 @@ export default function CredentialEditor(props) {
           </DialogBody>
 
           <DialogFooter>
+            {
+
+              /*
+               * Mounted while validation is on, not only once a state exists, to be
+               * announced as a live region (see secret field warnings).
+               */
+
+              onValidate && (
+                <div
+                  className="bio-credential-editor-validation"
+                  data-status={ validation?.status }
+                  role="status"
+                >
+                  { validation && (
+                    <>
+                      { validation.status === 'checking'
+                        ? <SpinnerIcon />
+                        : <StatusIcon variant={ VALIDATION_ICON_VARIANTS[ validation.status ] } /> }
+                      <span title={ validationMessage }>{ validationMessage }</span>
+                    </>
+                  ) }
+                </div>
+              )
+            }
+
             <Button type="button" variant="secondary" onClick={ onClose } disabled={ submitting }>
               Cancel
             </Button>

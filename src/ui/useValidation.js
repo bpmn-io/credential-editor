@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  * @typedef { import('../host').CredentialValidation } CredentialValidation
  */
 
+const CHECKING = { status: 'checking' };
+
 /**
  * Validate a draft once it has been stable for the given time.
  *
@@ -18,7 +20,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  * @param {T} draft
  * @param {number} delay
  *
- * @return {CredentialValidation|null} the verdict on the current draft, if any
+ * @return {CredentialValidation|{ status: 'checking' }|null} the verdict on the current
+ *   draft, `checking` while there is none yet, `null` if the draft is not checked or
+ *   the check said nothing
  */
 export default function useValidation(validate, key, draft, delay) {
   const [ answer, setAnswer ] = useState(null);
@@ -95,7 +99,11 @@ export default function useValidation(validate, key, draft, delay) {
     return () => clearTimeout(timeout);
   }, [ enabled, key, delay, check ]);
 
-  return answer && answer.key === key ? answer.validation : null;
+  if (answer && answer.key === key) {
+    return answer.validation;
+  }
+
+  return key === null ? null : CHECKING;
 }
 
 /**
