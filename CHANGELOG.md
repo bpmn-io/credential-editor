@@ -6,6 +6,8 @@ All notable changes to [@bpmn-io/credential-editor](https://github.com/bpmn-io/c
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FIX`: show the connection check in a notice under the title ([#7](https://github.com/bpmn-io/credential-editor/pull/7))
+
 ### 0.3.0
 
 * `FEAT`: validate the credential being entered ([#6](https://github.com/bpmn-io/credential-editor/pull/6))

@@ -442,7 +442,7 @@ describe('<CredentialEditor>', function() {
       await fill();
 
       // then
-      expect(await screen.findByText('Connection failed', {}, { timeout: 2000 })).to.exist;
+      expect(await screen.findByText('The connection failed. Check the values you entered and try again.', {}, { timeout: 2000 })).to.exist;
     });
 
 
@@ -527,7 +527,7 @@ describe('<CredentialEditor>', function() {
       expect(onValidate).not.to.have.been.called;
 
       expect(statusLine().dataset.status).to.equal('plainText');
-      expect(statusLine().textContent).to.contain('Use secrets');
+      expect(statusLine().textContent).to.contain('plain text');
     });
 
 
@@ -599,7 +599,7 @@ describe('<CredentialEditor>', function() {
 
       // then
       expect(statusLine().dataset.status).to.equal('checking');
-      expect(statusLine().textContent).to.contain('Checking the connection');
+      expect(statusLine().textContent).to.contain('Checking connection');
 
       // when
       await waitFor(() => expect(onValidate).to.have.been.calledOnce, { timeout: 2000 });
