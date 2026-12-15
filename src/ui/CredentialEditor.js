@@ -77,17 +77,18 @@ const EMPTY_CHOICE_LABEL = 'None';
 const VALIDATION_DELAY = 1000;
 
 const VALIDATION_MESSAGES = {
-  ok: 'The connection works.',
-  failed: 'Connection failed',
-  checking: 'Checking the connection…',
-  waiting: 'Fill in all required fields to check the connection.',
-  waitingForSecret: 'Use an existing secret to check the connection.',
-  plainText: 'Use secrets to check connection.'
+  ok: 'The connection works with the values you entered.',
+  failed: 'The connection failed. Check the values you entered and try again.',
+  checking: 'Checking connection',
+  waiting: 'Fill in all required fields to check whether the connection works.',
+  waitingForSecret: 'Reference an existing secret in each secret field to check whether the connection works.',
+  plainText: 'The connection is not checked while a secret field contains plain text. Reference a secret instead.'
 };
 
 const VALIDATION_ICON_VARIANTS = {
   ok: 'success',
   failed: 'danger',
+  checking: 'info',
   waiting: 'info',
   plainText: 'warning'
 };
@@ -145,7 +146,7 @@ const SecretDocsLink = () => (
  * } } props
  *
  * With `onValidate`, the input is validated once it is complete and stays
- * unchanged for a second, and the verdict is shown next to the buttons. A
+ * unchanged for a second, and the verdict is shown in a notice under the title. A
  * credential being created is validated only once the user changed it; one
  * being edited is validated as loaded, too. Validation never blocks saving.
  */
@@ -484,6 +485,35 @@ export default function CredentialEditor(props) {
             ) }
           </DialogHeader>
 
+          {
+
+            /*
+             * Between the title and the scrolling body, so it stays visible. Mounted while
+             * validation is on, not only once a state exists, to be announced as a live
+             * region (see secret field warnings); `display: contents` keeps it from
+             * taking space while empty.
+             */
+
+            onValidate && (
+              <div
+                className="bio-credential-editor-validation"
+                data-status={ validation?.status }
+                role="status"
+              >
+                { validation && (
+                  <div className="bio-credential-editor-notice">
+                    <span className="bio-credential-editor-notice-icon">
+                      { validation.status === 'checking'
+                        ? <SpinnerIcon />
+                        : <StatusIcon variant={ VALIDATION_ICON_VARIANTS[ validation.status ] } /> }
+                    </span>
+                    <span>{ validationMessage }</span>
+                  </div>
+                ) }
+              </div>
+            )
+          }
+
           <DialogBody>
             { loading ? (
               <div className="bio-credential-editor-loading" role="status" aria-label="Loading credential">
@@ -540,31 +570,6 @@ export default function CredentialEditor(props) {
           </DialogBody>
 
           <DialogFooter>
-            {
-
-              /*
-               * Mounted while validation is on, not only once a state exists, to be
-               * announced as a live region (see secret field warnings).
-               */
-
-              onValidate && (
-                <div
-                  className="bio-credential-editor-validation"
-                  data-status={ validation?.status }
-                  role="status"
-                >
-                  { validation && (
-                    <>
-                      { validation.status === 'checking'
-                        ? <SpinnerIcon />
-                        : <StatusIcon variant={ VALIDATION_ICON_VARIANTS[ validation.status ] } /> }
-                      <span title={ validationMessage }>{ validationMessage }</span>
-                    </>
-                  ) }
-                </div>
-              )
-            }
-
             <Button type="button" variant="secondary" onClick={ onClose } disabled={ submitting }>
               Cancel
             </Button>
